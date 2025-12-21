@@ -18,8 +18,17 @@ services:
     depends_on:
       mysql_bp:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:${PORT}/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    volumes:
+      - scan_temp:/tmp/osv-scans
     networks:
       - blueprint
+
   frontend:
     build:
       context: .
@@ -30,10 +39,17 @@ services:
       - app
     ports:
       - 5173:5173
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:5173"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
     networks:
       - blueprint
+
   mysql_bp:
-    image: mysql:latest
+    image: mysql:8.0.36
     restart: unless-stopped
     environment:
       MYSQL_DATABASE: ${BLUEPRINT_DB_DATABASE}
@@ -55,5 +71,7 @@ services:
 
 volumes:
   mysql_volume_bp:
+  scan_temp:
+
 networks:
   blueprint:

@@ -5,15 +5,38 @@ all: build test
 
 build:
 	@echo "Building..."
-	
-	
 	@go build -o main cmd/api/main.go
 
-# Run the application
-run:
+# Run the application (backend starts first, then frontend)
+run: stop
+	@echo "🚀 Starting OSV-Web..."
+	@echo ""
+	@echo "Starting backend server..."
 	@go run cmd/api/main.go &
+	@./scripts/wait-for-backend.sh localhost 8080 120
+	@echo ""
+	@echo "Starting frontend..."
 	@npm install --prefer-offline --no-fund --prefix ./frontend
 	@npm run dev --prefix ./frontend
+
+# Stop any running instances on port 8080
+# Stop any running instances on ports 8080 and 5173 (or VITE_PORT)
+stop:
+	@echo "Checking for existing processes..."
+	@lsof -ti:8080 | xargs kill -9 2>/dev/null || true
+	@lsof -ti:$${VITE_PORT:-5173} | xargs kill -9 2>/dev/null || true
+	@echo "Stopped."
+
+# Run backend only
+run-backend:
+	@echo "Starting backend server..."
+	@go run cmd/api/main.go
+
+# Run frontend only (assumes backend is running)
+run-frontend:
+	@npm install --prefer-offline --no-fund --prefix ./frontend
+	@npm run dev --prefix ./frontend
+
 # Create DB container
 docker-run:
 	@if docker compose up --build 2>/dev/null; then \
@@ -36,6 +59,7 @@ docker-down:
 test:
 	@echo "Testing..."
 	@go test ./... -v
+
 # Integrations Tests for the application
 itest:
 	@echo "Running integration tests..."
@@ -63,4 +87,4 @@ watch:
             fi; \
         fi
 
-.PHONY: all build run test clean watch docker-run docker-down itest
+.PHONY: all build run run-backend run-frontend test clean watch docker-run docker-down itest
