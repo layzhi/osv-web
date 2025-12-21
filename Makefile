@@ -9,15 +9,7 @@ build:
 
 # Run the application (backend starts first, then frontend)
 run: stop
-	@echo "🚀 Starting OSV-Web..."
-	@echo ""
-	@echo "Starting backend server..."
-	@go run cmd/api/main.go &
-	@./scripts/wait-for-backend.sh localhost 8080 120
-	@echo ""
-	@echo "Starting frontend..."
-	@npm install --prefer-offline --no-fund --prefix ./frontend
-	@npm run dev --prefix ./frontend
+	@./scripts/dev.sh
 
 # Stop any running instances on port 8080
 # Stop any running instances on ports 8080 and 5173 (or VITE_PORT)
