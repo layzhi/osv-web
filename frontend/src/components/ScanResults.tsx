@@ -16,6 +16,7 @@ export function ScanResults({ result }: ScanResultsProps) {
   const [sortBy, setSortBy] = useState<SortOption>('severity');
   const [filterSeverity, setFilterSeverity] = useState<FilterSeverity>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<'vulnerabilities' | 'sbom'>('vulnerabilities');
 
   const severityOrder: Record<SeverityLevel, number> = {
     CRITICAL: 0,
@@ -62,6 +63,15 @@ export function ScanResults({ result }: ScanResultsProps) {
     return vulns;
   }, [result.vulnerabilities, sortBy, filterSeverity, searchQuery]);
 
+  const sbomContent = useMemo(() => {
+    if (!result.sbom) return null;
+    try {
+      return JSON.stringify(JSON.parse(result.sbom), null, 2);
+    } catch (e) {
+      return result.sbom;
+    }
+  }, [result.sbom]);
+
   const formatDuration = (ms: number): string => {
     if (ms < 1000) return `${ms}ms`;
     return `${(ms / 1000).toFixed(1)}s`;
@@ -86,11 +96,14 @@ export function ScanResults({ result }: ScanResultsProps) {
 
   return (
     <div className="scan-results">
-      {/* Summary Cards */}
+
+      {/* Summary Cards and Helper Functions ... (keep existing headers/cards) */}
       <div className="results-header">
-        <h2 className="results-title">Scan Results</h2>
-        <div className="scan-info">
-          <span className="info-item">
+         {/* ... (keep existing) ... */}
+         <h2 className="results-title">Scan Results</h2>
+         <div className="scan-info">
+             {/* ... (keep existing info items) ... */}
+            <span className="info-item">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
@@ -106,10 +119,11 @@ export function ScanResults({ result }: ScanResultsProps) {
             </svg>
             {formatDate(result.scanned_at)}
           </span>
-        </div>
+         </div>
       </div>
-
+      
       <div className="summary-cards">
+        {/* ... (keep summary cards) ... */}
         <SummaryCard 
           label="Total" 
           count={result.summary.total_vulnerabilities} 
@@ -172,6 +186,8 @@ export function ScanResults({ result }: ScanResultsProps) {
         <span className="repo-stats">
           {result.packages_scanned} packages • {result.files_scanned} files scanned
         </span>
+        
+        {/* Download Button is now also available in the Preview tab, but can stay here globally */}
         {result.sbom && (
           <button className="download-sbom-button" onClick={handleDownloadSBOM} title="Download SBOM (CycloneDX JSON)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -184,84 +200,116 @@ export function ScanResults({ result }: ScanResultsProps) {
         )}
       </div>
 
-      {/* Filters and Sort */}
-      <div className="controls">
-        <div className="search-box">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="search-icon">
-            <circle cx="11" cy="11" r="8" />
-            <path d="M21 21l-4.35-4.35" />
-          </svg>
-          <input
-            type="text"
-            placeholder="Search vulnerabilities..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="search-input"
-          />
-        </div>
-
-        <div className="sort-control">
-          <label htmlFor="sort-select" className="sort-label">Sort by:</label>
-          <select
-            id="sort-select"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="sort-select"
-          >
-            <option value="severity">Severity</option>
-            <option value="id">ID</option>
-            <option value="package">Package</option>
-          </select>
-        </div>
-
-        {filterSeverity !== 'ALL' && (
+      {/* Tabs */}
+      <div className="view-tabs">
+        <button 
+          className={`tab-button ${activeTab === 'vulnerabilities' ? 'active' : ''}`}
+          onClick={() => setActiveTab('vulnerabilities')}
+        >
+          Vulnerabilities
+        </button>
+        {result.sbom && (
           <button 
-            className="clear-filter"
-            onClick={() => setFilterSeverity('ALL')}
+            className={`tab-button ${activeTab === 'sbom' ? 'active' : ''}`}
+            onClick={() => setActiveTab('sbom')}
           >
-            <SeverityBadge level={filterSeverity} size="small" />
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
+            SBOM Preview
           </button>
         )}
       </div>
 
-      {/* Results List */}
-      <div className="results-list">
-        {filteredAndSortedVulns.length === 0 ? (
-          <div className="no-results">
-            {result.vulnerabilities.length === 0 ? (
-              <>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="no-results-icon success">
-                  <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
-                  <path d="M9 12l2 2 4-4" />
+      {/* Vulnerabilities View */}
+      {activeTab === 'vulnerabilities' && (
+        <>
+          {/* Filters and Sort */}
+          <div className="controls">
+            <div className="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="search-icon">
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+              <input
+                type="text"
+                placeholder="Search vulnerabilities..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="search-input"
+              />
+            </div>
+
+            <div className="sort-control">
+              <label htmlFor="sort-select" className="sort-label">Sort by:</label>
+              <select
+                id="sort-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortOption)}
+                className="sort-select"
+              >
+                <option value="severity">Severity</option>
+                <option value="id">ID</option>
+                <option value="package">Package</option>
+              </select>
+            </div>
+
+            {filterSeverity !== 'ALL' && (
+              <button 
+                className="clear-filter"
+                onClick={() => setFilterSeverity('ALL')}
+              >
+                <SeverityBadge level={filterSeverity} size="small" />
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
-                <h3>No vulnerabilities found!</h3>
-                <p>Great news! No known vulnerabilities were detected in this repository.</p>
-              </>
-            ) : (
-              <>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="no-results-icon">
-                  <circle cx="11" cy="11" r="8" />
-                  <path d="M21 21l-4.35-4.35" />
-                </svg>
-                <h3>No matching vulnerabilities</h3>
-                <p>Try adjusting your search or filter criteria.</p>
-              </>
+              </button>
             )}
           </div>
-        ) : (
-          filteredAndSortedVulns.map((vuln) => (
-            <VulnerabilityCard key={vuln.id} vulnerability={vuln} />
-          ))
-        )}
-      </div>
 
-      {filteredAndSortedVulns.length > 0 && (
-        <div className="results-footer">
-          Showing {filteredAndSortedVulns.length} of {result.vulnerabilities.length} vulnerabilities
+          {/* Results List */}
+          <div className="results-list">
+            {filteredAndSortedVulns.length === 0 ? (
+              <div className="no-results">
+                {result.vulnerabilities.length === 0 ? (
+                  <>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="no-results-icon success">
+                      <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+                      <path d="M9 12l2 2 4-4" />
+                    </svg>
+                    <h3>No vulnerabilities found!</h3>
+                    <p>Great news! No known vulnerabilities were detected in this repository.</p>
+                  </>
+                ) : (
+                  <>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="no-results-icon">
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="M21 21l-4.35-4.35" />
+                    </svg>
+                    <h3>No matching vulnerabilities</h3>
+                    <p>Try adjusting your search or filter criteria.</p>
+                  </>
+                )}
+              </div>
+            ) : (
+              filteredAndSortedVulns.map((vuln) => (
+                <VulnerabilityCard key={vuln.id} vulnerability={vuln} />
+              ))
+            )}
+          </div>
+          
+          {filteredAndSortedVulns.length > 0 && (
+            <div className="results-footer">
+              Showing {filteredAndSortedVulns.length} of {result.vulnerabilities.length} vulnerabilities
+            </div>
+          )}
+        </>
+      )}
+
+      {/* SBOM Preview View */}
+      {activeTab === 'sbom' && result.sbom && (
+        <div className="sbom-preview">
+          <pre className="sbom-code">
+            {sbomContent}
+          </pre>
         </div>
       )}
     </div>
